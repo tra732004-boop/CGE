@@ -24,7 +24,8 @@ const SC=1.35;
 const wsrc=(u,f)=>`imgw/u${u}/${String(f).replace(/\.png$/i,'.webp')}`;
 const IMGERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/imgw/','/img/').replace(/\\.webp$/,'.png')}"`;
 function im(o,scale=SC){if(!o||!o.src)return'';const w=o.w?Math.round(o.w*scale):'';return `<img class="im" loading="lazy" decoding="async" src="${wsrc(unitNo,esc(o.src))}" ${IMGERR} alt="" ${w?`width="${w}" style="width:${w}px"`:''}>`}
-function preloadUnit(d,u){const set=new Set();(function w(o){if(Array.isArray(o))o.forEach(w);else if(o&&typeof o==='object'){if(typeof o.src==='string')set.add(o.src);Object.values(o).forEach(w)}})(d);const list=[...set];let i=0;const step=()=>{for(let k=0;k<4&&i<list.length;k++,i++){const m=new Image();m.decoding='async';m.src=wsrc(u,list[i])}if(i<list.length)(window.requestIdleCallback||setTimeout)(step,200)};(window.requestIdleCallback||setTimeout)(step,600)}
+function preloadUnit(d,u){const set=new Set();(function w(o){if(Array.isArray(o))o.forEach(w);else if(o&&typeof o==='object'){if(typeof o.src==='string')set.add(o.src);Object.values(o).forEach(w)}})(d);const list=[...set];let i=0;const step=()=>{for(let k=0;k<4&&i<list.length;k++,i++){const m=new Image();m.decoding='async';m.src=wsrc(u,list[i])}if(i<list.length)idle(step)};idle(step)}
+const idle=f=>window.requestIdleCallback?window.requestIdleCallback(f,{timeout:2500}):setTimeout(f,300);
 const ims=(a,s)=>(a||[]).map(x=>im(x,s)).join(' ');
 const norm=s=>String(s??'').toLowerCase().replace(/[’‘`]/g,"'").replace(/[.,!?;:"]/g,' ').replace(/\s+/g,' ').trim();
 function variants(a){
@@ -410,7 +411,7 @@ async function route(){
   const m=location.hash.match(/^#unit-(\d)$/);
   if(m&&READY.includes(+m[1])){
     unitNo=+m[1];app.innerHTML='<p class="loading">Đang mở Unit '+unitNo+'…</p>';
-    try{if(!cache[unitNo]){if(window.CGE_DATA&&window.CGE_DATA[unitNo])cache[unitNo]=window.CGE_DATA[unitNo];else{const r=await fetch('data/u'+unitNo+'.json');cache[unitNo]=await r.json()}}U=cache[unitNo];renderUnit();preloadUnit(U,unitNo)}
+    try{if(!cache[unitNo]){if(window.CGE_DATA&&window.CGE_DATA[unitNo])cache[unitNo]=window.CGE_DATA[unitNo];else{const r=await fetch('data/u'+unitNo+'.json');cache[unitNo]=await r.json()}}U=cache[unitNo];renderUnit();try{preloadUnit(U,unitNo)}catch(e){}}
     catch(e){app.innerHTML='<p class="loading">Chưa mở được Unit này. Con thử tải lại trang nhé.</p>'}
   }else{U=null;unitNo=0;renderHome()}
 }
