@@ -270,10 +270,28 @@ function alignWords(target,heard){
   const a=wtok(target),b=wtok(heard),n=a.length,m=b.length;
   const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
   for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
-  const ok=new Array(n).fill(false);let i=0,j=0;
-  while(i<n&&j<m){if(a[i]===b[j]){ok[i]=true;i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
-  return {ok,score:n?Math.round(100*ok.filter(Boolean).length/n):0};
+  const ok=new Array(n).fill(false),at=new Array(n).fill(-1);let i=0,j=0;
+  while(i<n&&j<m){if(a[i]===b[j]){ok[i]=true;at[i]=j;i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
+  return {ok,at,n,m,score:n?Math.round(100*ok.filter(Boolean).length/n):0};
 }
+// stricter check: the recogniser "guesses" words, so a match only counts fully when it was heard clearly
+function confF(conf){if(!(conf>0))return null;return conf>=.9?1:conf>=.8?.9:conf>=.65?.75:conf>=.45?.55:.35}
+function heardInfo(c){const toks=[];const segs=(c.segs&&c.segs.length)?c.segs:null;
+  if(segs){for(const alts of segs){const top=wtok(alts[0].t);const f=confF(alts[0].conf);const others=alts.slice(1).map(a=>wtok(a.t));
+      top.forEach(w=>{const unstable=others.length>0&&others.filter(o=>o.includes(w)).length<others.length/2;toks.push({w,f,unstable})})}}
+  const extra=wtok(c.partial||'');extra.forEach(w=>toks.push({w,f:null,unstable:true}));
+  if(!segs){wtok(c.text||'').forEach(w=>toks.unshift({w,f:null,unstable:false}))}
+  return toks}
+function strictScore(target,c){const toks=heardInfo(c);const heard=toks.map(t=>t.w).join(' ');const r=alignWords(target,heard);
+  const n=r.n;if(!n||!toks.length)return {score:0,ok:r.ok,weak:new Array(n).fill(false),heard};
+  const UNKNOWN=.85;let credit=0;const weak=new Array(n).fill(false);let used=0,fs=[];
+  for(let i=0;i<n;i++){if(!r.ok[i])continue;const t=toks[r.at[i]];used++;let f=t.f==null?UNKNOWN:t.f;if(t.unstable)f=Math.min(f,.5);fs.push(f);if(f<.8)weak[i]=true;credit+=f}
+  const extra=Math.max(0,toks.length-used);
+  let sc=100*credit/(n+.5*extra);
+  const secs=((c.t1||Date.now())-(c.t0||0))/1000;if(n>=3&&secs>0&&secs<.28*n)sc*=.8;
+  sc=Math.max(0,Math.min(100,Math.round(sc)));
+  return {score:sc,ok:r.ok,weak,heard,noconf:toks.some(t=>t.f==null)}}
+function confOverall(c){const segs=c.segs||[];const fs=segs.map(a=>confF(a[0].conf)).filter(x=>x!=null);return fs.length?fs.reduce((a,b)=>a+b,0)/fs.length:.85}
 function sampleAnswers(){const h=U.hints||[];const out=[];
   if(h.some(x=>/\bQ\d+:/.test(x))){const m={};h.join('   ').replace(/Q(\d+):\s*(.*?)(?=\s{2,}Q\d+:|$)/g,(_,n,a)=>{m[+n]=a.trim();return''});const mx=Math.max(0,...Object.keys(m).map(Number));for(let i=1;i<=mx;i++)out.push(m[i]||null)}
   else h.forEach(x=>x.replace(/^Topic [A-Z]:\s*/,'').split(' · ').forEach(a=>{if(a.trim())out.push(a.trim())}));
@@ -309,7 +327,7 @@ function spItem(key,o,scored){
     <div class="spbtns"><button class="btn listen" data-say="${esc(text)}">${SPK}<span>Nghe mẫu</span></button><button class="btn rec" data-rec="${key}">${MIC}<span>Ghi âm</span></button></div></div>`}
 function speakGroups(){const d=speakData();return [['Từ vựng','Nghe mẫu, rồi bấm Ghi âm và đọc từ.',d.words,'w',true],['Câu mẫu','Đọc to từng câu.',d.sents,'s',true],['Đọc to (Read aloud)','Đọc các câu ở Part 4.',d.read,'r',true],['Trả lời câu hỏi','Nói câu trả lời của con thành câu đầy đủ. Máy chấm theo mẫu câu gợi ý: dùng đúng mẫu câu và nói đủ câu thì được điểm cao. Câu trả lời của con không cần giống hệt câu mẫu.',d.qs,'q',true]].filter(g=>g[2].length)}
 function speakStepHTML(g,first){const [t,ins,list,p,scored]=g;
-  return `${first?`<div class="note"><p>Cách làm</p><p>Bấm <b>Ghi âm</b>, nói rõ ràng, rồi bấm <b>Dừng</b> (máy cũng tự dừng khi con nói xong). Con nghe lại giọng mình và xem điểm.</p><p>Máy chấm bằng cách nhận giọng nói: từ nào máy nghe đúng thì hiện màu xanh, từ máy chưa nghe ra thì màu đỏ. Điểm là số từ máy nghe đúng. Đây là gợi ý để luyện, không phải điểm phát âm chính xác của thầy cô.</p><p>Nên dùng Chrome trên máy tính hoặc điện thoại Android, ở chỗ yên tĩnh. Bản ghi âm chỉ nằm trên máy này và mất khi tải lại trang.</p></div>`:''}
+  return `${first?`<div class="note"><p>Cách làm</p><p>Bấm <b>Ghi âm</b>, nói rõ ràng, rồi bấm <b>Dừng</b> (máy cũng tự dừng khi con nói xong). Con nghe lại giọng mình và xem điểm.</p><p>Máy chấm bằng cách nhận giọng nói: từ máy nghe rõ là màu xanh, từ nghe chưa rõ là màu vàng, từ không nghe ra là màu đỏ. Từ nghe chưa rõ chỉ được nửa điểm, nói thừa từ cũng bị trừ. Đây là gợi ý để luyện, không phải điểm phát âm chính xác của thầy cô.</p><p>Nên dùng Chrome trên máy tính hoặc điện thoại Android, ở chỗ yên tĩnh. Bản ghi âm chỉ nằm trên máy này và mất khi tải lại trang.</p></div>`:''}
   <p class="instr" id="sp-warn" hidden></p><section class="sec"><header><span class="sid">${p==='q'?'Nói':'Đọc'}</span><h3>${esc(t)}</h3></header><p class="instr">${esc(ins)}</p><div class="splist ${p==='w'?'spgrid':''}">${list.map((o,i)=>spItem(p+i,o,scored)).join('')}</div></section>`}
 function speakSummary(){const st=S('speak');const ks=Object.keys(st.v).filter(k=>/^[wsrq]\d+$/.test(k));if(!ks.length)return'';const avg=Math.round(ks.reduce((a,k)=>a+st.v[k],0)/ks.length);return `<div class="srow"><span>Luyện nói (${ks.length} từ/câu đã ghi âm)</span><b>trung bình ${avg}%</b></div>`}
 let cur=null;
@@ -319,12 +337,12 @@ function spLive(){if(!cur)return;const el=document.getElementById('sr-'+cur.key)
 function spWarn(msg){const w=document.getElementById('sp-warn');if(w){w.hidden=false;w.textContent=msg}}
 function recClick(key,btn){
   if(cur){const same=cur.key===key;stopRec();if(same)return}
-  cur={key,btn,text:'',partial:'',chunks:[],engine:null,done:{rec:true,asr:true}};
+  cur={key,btn,text:'',partial:'',chunks:[],engine:null,done:{rec:true,asr:true},t0:Date.now()};
   const c=cur;
   // recognition: started straight from the click
   if(DICT){try{c.engine='dict';c.done.asr=false;DICT.start().catch(e=>{c.asrErr=(e&&e.code)||'x';c.engine=null;c.done.asr=true})}catch(e){c.engine=null;c.done.asr=true}}
-  else if(SR){try{const r=new SR();r.lang='en-GB';r.interimResults=true;r.continuous=/^q/.test(key);r.maxAlternatives=1;
-    r.onresult=e=>{let f='',p='';for(const res of e.results){if(res.isFinal)f+=res[0].transcript+' ';else p+=res[0].transcript}c.text=f.trim();c.partial=p;if(cur===c)spLive()};
+  else if(SR){try{const r=new SR();r.lang='en-GB';r.interimResults=true;r.continuous=/^q/.test(key);r.maxAlternatives=5;
+    r.onresult=e=>{let f='',p='';const segs=[];for(const res of e.results){if(res.isFinal){f+=res[0].transcript+' ';const alts=[];for(let k=0;k<res.length;k++)alts.push({t:res[k].transcript,conf:res[k].confidence});segs.push(alts)}else p+=res[0].transcript}c.text=f.trim();c.partial=p;c.segs=segs;if(cur===c)spLive()};
     r.onerror=e=>{c.asrErr=e.error};r.onend=()=>{c.done.asr=true;if(cur===c&&!c.stopping)stopRec();else maybeFinish(c)};
     r.start();c.sr=r;c.engine='sr';c.done.asr=false}catch(e){c.engine=null}}
   // recording for playback
@@ -340,7 +358,7 @@ function recClick(key,btn){
   spLive();
 }
 function stopRec(){
-  const c=cur;if(!c||c.stopping)return;c.stopping=true;cur=null;clearTimeout(c.timer);clearTimeout(c.quiet);
+  const c=cur;if(!c||c.stopping)return;c.stopping=true;c.t1=Date.now();cur=null;clearTimeout(c.timer);clearTimeout(c.quiet);
   c.btn.classList.remove('on');c.btn.querySelector('span').textContent='Ghi âm';
   if(c.engine==='sr'){try{c.sr.stop()}catch(e){c.done.asr=true}}
   if(c.engine==='dict'){Promise.resolve().then(()=>DICT.stop()).catch(()=>{}).finally(()=>{c.done.asr=true;maybeFinish(c)})}
@@ -355,17 +373,17 @@ function maybeFinish(c){
   const heard=(c.text+' '+(c.partial||'')).trim();
   if(c.asrErr==='not-allowed'||c.asrErr==='service-not-allowed'||c.asrErr==='not_granted'||(!c.engine&&!c.asrErr)){
     res.innerHTML=`<span class="ex">Máy này chưa chấm được phát âm. Con nghe lại và tự tô sao nhé:</span> <span class="stars">${[1,2,3].map(n=>`<button class="star ${(S('speak').v['self_'+key]||0)>=n?'on':''}" data-self="${key}" data-val="${n}" aria-label="${n} sao">★</button>`).join('')}</span>`;return}
-  if(/^q/.test(key)){const o=speakData().qs[+key.slice(1)]||{};const sc=heard?scoreAnswer(o,heard):null;
+  if(/^q/.test(key)){const o=speakData().qs[+key.slice(1)]||{};let sc=heard?scoreAnswer(o,heard):null;if(sc!=null)sc=Math.round(sc*confOverall(c));
     if(sc==null){res.innerHTML='<span class="ex">Máy chưa nghe rõ. Con nói to hơn và thử lại nhé.</span>';return}
     const st=S('speak');const prev=st.v[key];if(prev==null||sc>prev)st.v[key]=sc;save();renderScore();
     const stars=sc>=85?3:sc>=60?2:sc>=30?1:0;
     res.innerHTML=`<b class="spscore ${stars===3?'great':''}">${sc}%</b> <span class="sp-st">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span> <span>${stars===3?'Tuyệt vời!':stars===2?'Giỏi lắm! Thử nói thành câu đầy đủ hơn nhé.':stars===1?'Cố lên! Nhìn gợi ý và nói lại cả câu.':'Thử lại nhé, nói to và chậm hơn.'}</span><br><span class="ex">Máy nghe được: ${esc(heard)}</span>${o.sample?`<br><span class="ex">Câu mẫu: ${esc(o.sample)}</span>`:''}`;return}
-  const target=tg?tg.textContent:'';const r=alignWords(target,heard);const toks=target.split(/\s+/);
+  const target=tg?tg.textContent:'';const r=strictScore(target,c);const toks=target.split(/\s+/);
   // colour words of the target sentence by result
-  let wi=0;tg.innerHTML=toks.map(tok=>{const n=wtok(tok).length;if(!n)return esc(tok);const good=r.ok.slice(wi,wi+n).every(Boolean);wi+=n;return `<span class="${good?'wok':'wbad'}">${esc(tok)}</span>`}).join(' ');
+  let wi=0;tg.innerHTML=toks.map(tok=>{const n=wtok(tok).length;if(!n)return esc(tok);const good=r.ok.slice(wi,wi+n).every(Boolean);const wk=good&&r.weak.slice(wi,wi+n).some(Boolean);wi+=n;return `<span class="${good?(wk?'wweak':'wok'):'wbad'}">${esc(tok)}</span>`}).join(' ');
   const st=S('speak');const prev=st.v[key];if(prev==null||r.score>prev)st.v[key]=r.score;save();renderScore();
   const stars=r.score>=90?3:r.score>=70?2:r.score>=40?1:0;
-  res.innerHTML=heard?`<b class="spscore ${stars===3?'great':''}">${r.score}%</b> <span class="sp-st">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span> <span>${stars===3?'Tuyệt vời!':stars===2?'Giỏi lắm! Đọc lại từ màu đỏ nhé.':stars===1?'Cố lên! Nghe mẫu rồi thử lại.':'Thử lại nhé, nói to và chậm hơn.'}</span><br><span class="ex">Máy nghe được: ${esc(heard)}</span>`:'<span class="ex">Máy chưa nghe rõ. Con nói to hơn và thử lại nhé.</span>';
+  res.innerHTML=heard?`<b class="spscore ${stars===3?'great':''}">${r.score}%</b> <span class="sp-st">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span> <span>${stars===3?'Tuyệt vời!':stars===2?'Giỏi lắm! Đọc lại từ màu đỏ, màu vàng nhé.':stars===1?'Cố lên! Nghe mẫu rồi thử lại.':'Thử lại nhé, nói to và chậm hơn.'}</span><br><span class="ex">Máy nghe được: ${esc(heard)}</span>${r.weak.some(Boolean)?'<br><span class="ex">Từ màu vàng: máy nghe chưa rõ, con đọc lại rõ hơn nhé.</span>':''}${r.noconf?'<br><span class="ex">Máy này không cho biết giọng đọc rõ đến đâu, nên điểm cao nhất là 85%.</span>':''}`:'<span class="ex">Máy chưa nghe rõ. Con nói to hơn và thử lại nhé.</span>';
 }
 
 // ---------- events ----------
