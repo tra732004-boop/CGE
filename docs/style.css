@@ -275,3 +275,8 @@ audio.pb{height:40px;width:min(260px,100%);margin:0}
 .spgrid .spi .ic{padding:6px}
 .grid.cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 @media(max-width:600px){.card2 .imbox{height:96px}.line .ic{height:64px}}
+/* v22: images always whole inside same-size frames (no cropping) */
+.card2 .imbox,.mcq .imbox,.uns .imbox,.tkimg,.line .ic,.spi .ic,.mboard2 .mimg{display:flex!important;align-items:center;justify-content:center;gap:4px;min-height:0}
+.card2 .imbox img,.mcq .imbox img,.uns .imbox img,.tkimg img,.line .ic img,.spi .ic img,.mboard2 .mimg img{display:block;flex:1 1 0;min-width:0;min-height:0;max-height:100%!important;object-fit:contain!important}
+.mboard2 .mimg{height:92px!important}
+@media(max-width:600px){.mboard2 .mimg{height:70px!important}}
