@@ -21,7 +21,8 @@ function S(sid){const k='u'+unitNo;store[k]=store[k]||{};store[k][sid]=store[k][
 // ---------- helpers ----------
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SC=1.35;
-const wsrc=(u,f)=>`imgw/u${u}/${String(f).replace(/\.png$/i,'.webp')}`;
+const USEW=!!window.CGE_DATA;
+const wsrc=(u,f)=>USEW?`imgw/u${u}/${String(f).replace(/\.png$/i,'.webp')}`:`img/u${u}/${f}`;
 const IMGERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/imgw/','/img/').replace(/\\.webp$/,'.png')}"`;
 function im(o,scale=SC){if(!o||!o.src)return'';const w=o.w?Math.round(o.w*scale):'';return `<img class="im" loading="lazy" decoding="async" src="${wsrc(unitNo,esc(o.src))}" ${IMGERR} alt="" ${w?`width="${w}" style="width:${w}px"`:''}>`}
 function preloadUnit(d,u){const set=new Set();(function w(o){if(Array.isArray(o))o.forEach(w);else if(o&&typeof o==='object'){if(typeof o.src==='string')set.add(o.src);Object.values(o).forEach(w)}})(d);const list=[...set];let i=0;const step=()=>{for(let k=0;k<4&&i<list.length;k++,i++){const m=new Image();m.decoding='async';m.src=wsrc(u,list[i])}if(i<list.length)idle(step)};idle(step)}
