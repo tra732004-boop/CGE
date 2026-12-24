@@ -1,0 +1,11 @@
+WEB LUYEN TAP CAMBRIDGE GLOBAL ENGLISH 1 (Unit 1-9)
+
+
+Ban tai ve gom 4 phan (phan1..phan4). Giai nen ca 4 phan vao CUNG MOT cho: tat ca se gop vao mot thu muc cge1-web.
+Thu muc nay la mot trang web tinh, tu chay, khong can Claude.
+- Mo thu tren may: bam dup vao index.html (bai tap, cham diem, nghe audio deu chay; ghi am va cham phat am thi chi chay khi web da dua len mang co https).
+- Dua len mang mien phi: xem huong dan trong tin nhan, vi du Netlify Drop (https://app.netlify.com/drop): keo ca thu muc nay vao trang do.
+- Tien do va diem cua hoc sinh duoc luu tren trinh duyet cua tung may (khong can tai khoan).
+- Nen dung Chrome tren may tinh hoac dien thoai Android de ghi am va cham phat am.
+
+Cau truc: index.html, app.js, style.css, data/ (noi dung 9 Unit), img/ (hinh goc tu phieu), audio/ (bai nghe goc).
