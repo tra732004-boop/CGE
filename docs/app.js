@@ -21,7 +21,10 @@ function S(sid){const k='u'+unitNo;store[k]=store[k]||{};store[k][sid]=store[k][
 // ---------- helpers ----------
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SC=1.35;
-function im(o,scale=SC){if(!o||!o.src)return'';const w=o.w?Math.round(o.w*scale):'';return `<img class="im" loading="lazy" src="img/u${unitNo}/${esc(o.src)}" alt="" ${w?`width="${w}" style="width:${w}px"`:''}>`}
+const wsrc=(u,f)=>`imgw/u${u}/${String(f).replace(/\.png$/i,'.webp')}`;
+const IMGERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/imgw/','/img/').replace(/\\.webp$/,'.png')}"`;
+function im(o,scale=SC){if(!o||!o.src)return'';const w=o.w?Math.round(o.w*scale):'';return `<img class="im" loading="lazy" decoding="async" src="${wsrc(unitNo,esc(o.src))}" ${IMGERR} alt="" ${w?`width="${w}" style="width:${w}px"`:''}>`}
+function preloadUnit(d,u){const set=new Set();(function w(o){if(Array.isArray(o))o.forEach(w);else if(o&&typeof o==='object'){if(typeof o.src==='string')set.add(o.src);Object.values(o).forEach(w)}})(d);const list=[...set];let i=0;const step=()=>{for(let k=0;k<4&&i<list.length;k++,i++){const m=new Image();m.decoding='async';m.src=wsrc(u,list[i])}if(i<list.length)(window.requestIdleCallback||setTimeout)(step,200)};(window.requestIdleCallback||setTimeout)(step,600)}
 const ims=(a,s)=>(a||[]).map(x=>im(x,s)).join(' ');
 const norm=s=>String(s??'').toLowerCase().replace(/[’‘`]/g,"'").replace(/[.,!?;:"]/g,' ').replace(/\s+/g,' ').trim();
 function variants(a){
@@ -38,7 +41,11 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const canSpeak=('speechSynthesis' in window)||!!window.claude;
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const spk=t=>canSpeak?`<button class="speak" data-say="${esc(t)}" aria-label="Nghe đọc">${SPK}</button>`:'';
-function sayLocal(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.65;speechSynthesis.speak(u)}catch(e){}}
+let VOICE=null;
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));if(!vs.length)return null;const bad=/compact|novelty|whisper|zarvox|trinoids|albert|bells|boing|bubbles|cellos|deranged|hysterical|jester|organ|superstar|wobble|fred|junior|ralph|kathy|bahh|eloquence|grandma|grandpa|rocko|shelley|reed|sandy|flo/i;const sc=v=>{const n=v.name;let x=0;if(/natural|neural/i.test(n))x+=60;if(/online/i.test(n))x+=20;if(/google/i.test(n))x+=45;if(/samantha|aria|jenny|ava|allison|libby|sonia|serena|karen|daniel|susan|zira|hazel|moira|tessa/i.test(n))x+=30;if(/en[-_]US/i.test(v.lang))x+=12;else if(/en[-_]GB/i.test(v.lang))x+=10;if(bad.test(n))x-=200;return x};return vs.sort((a,b)=>sc(b)-sc(a))[0]}catch(e){return null}}
+try{if('speechSynthesis' in window){VOICE=pickVoice();speechSynthesis.addEventListener?.('voiceschanged',()=>{VOICE=pickVoice()})}}catch(e){}
+let NOVOICE_SHOWN=false;
+function sayLocal(t){try{speechSynthesis.cancel();if(!VOICE)VOICE=pickVoice();const u=new SpeechSynthesisUtterance(t);if(VOICE){u.voice=VOICE;u.lang=VOICE.lang}else{u.lang='en-US';if(!NOVOICE_SHOWN&&speechSynthesis.getVoices().length){NOVOICE_SHOWN=true;setTimeout(()=>alert('Máy này chưa có giọng đọc tiếng Anh nên đọc mẫu có thể không chuẩn. Hãy mở web bằng Chrome, hoặc cài giọng English trong Cài đặt > Ngôn ngữ của máy.'),50)}}u.rate=.85;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
 function say(t){if(TTS){TTS.speak(t,{language:'en',rate:.7}).catch(e=>{if(!e||e.code!=='viewer_stopped')sayLocal(t)})}else sayLocal(t)}
 const txt=p=>(p||[]).filter(x=>typeof x==='string').join('');
 const pimgs=p=>(p||[]).filter(x=>typeof x==='object');
@@ -193,7 +200,7 @@ function secHTML(s){
   let body=(R[s.type]||R.show)(s);
   let audio='';
   if(s.track){const tape=(U.tapes||{})['t'+s.track]||[];
-    audio=`<audio controls preload="none" src="audio/u${unitNo}_t${s.track}.mp3"></audio>`;
+    audio=`<audio controls preload="auto" src="audio/u${unitNo}_t${s.track}.mp3"></audio>`;
     if(tape.length)body+=`<details><summary>Xem lời bài nghe (Track ${s.track})</summary>${tape.map(t=>`<p>${esc(t)}</p>`).join('')}</details>`;}
   if(s.id==='5.1'&&U.hints&&U.hints.length)body+=`<details><summary>Gợi ý trả lời</summary>${U.hints.map(t=>`<p>${esc(t)}</p>`).join('')}</details>`;
   const act=graded?`<div class="actions"><button class="btn go" data-check="${s.id}">Kiểm tra</button><button class="btn ghost" data-reset="${s.id}">Làm lại</button><span class="result" id="res-${s.id}"></span></div>`:'';
@@ -393,17 +400,17 @@ function renderHome(){
   crumb.innerHTML='';
   const pics=[[2,'image1.png'],[3,'image1.png'],[5,'image1.png'],[6,'image33.png'],[8,'image1.png'],[9,'image36.png']];
   app.innerHTML=`<div class="hero"><div class="wrap"><div><h1>Học tiếng Anh cùng Cambridge Global English 1</h1><p>Chọn một Unit, làm từng phần như trong phiếu, nghe bài nghe và bấm <b>Kiểm tra</b> để xem con làm đúng bao nhiêu câu.</p></div>
-  <div class="collage">${pics.map(([u,f])=>`<span><img src="img/u${u}/${f}" alt=""></span>`).join('')}</div></div></div>
+  <div class="collage">${pics.map(([u,f])=>`<span><img src="${wsrc(u,f)}" ${IMGERR} decoding="async" alt=""></span>`).join('')}</div></div></div>
   <div class="wrap"><div class="units">${UNITS.map(u=>{const ready=READY.includes(u.n);const [n,t]=unitScore(u.n);const pc=t?Math.round(n/t*100):0;
     const cov=ready?(cache[u.n]?.cover?.[0]?.src||({6:'image33.png',9:'image36.png'}[u.n]||'image1.png')):null;
-    return `<a class="ucard ${ready?'':'soon'}" href="#unit-${u.n}"><div class="pic">${ready?`<img src="img/u${u.n}/${cov}" alt="">`:u.n}</div><span class="num">UNIT ${u.n}</span><h3>${esc(u.title)}</h3>${ready?`<div class="bar"><i style="width:${pc}%"></i></div><small>${t?`Đúng ${n}/${t} câu đã kiểm tra`:'Chưa làm bài'}</small>`:'<small>Sắp có</small>'}</a>`}).join('')}</div></div>`;
+    return `<a class="ucard ${ready?'':'soon'}" href="#unit-${u.n}"><div class="pic">${ready?`<img src="${wsrc(u.n,cov)}" ${IMGERR} decoding="async" alt="">`:u.n}</div><span class="num">UNIT ${u.n}</span><h3>${esc(u.title)}</h3>${ready?`<div class="bar"><i style="width:${pc}%"></i></div><small>${t?`Đúng ${n}/${t} câu đã kiểm tra`:'Chưa làm bài'}</small>`:'<small>Sắp có</small>'}</a>`}).join('')}</div></div>`;
   window.scrollTo(0,0);
 }
 async function route(){
   const m=location.hash.match(/^#unit-(\d)$/);
   if(m&&READY.includes(+m[1])){
     unitNo=+m[1];app.innerHTML='<p class="loading">Đang mở Unit '+unitNo+'…</p>';
-    try{if(!cache[unitNo]){if(window.CGE_DATA&&window.CGE_DATA[unitNo])cache[unitNo]=window.CGE_DATA[unitNo];else{const r=await fetch('data/u'+unitNo+'.json');cache[unitNo]=await r.json()}}U=cache[unitNo];renderUnit()}
+    try{if(!cache[unitNo]){if(window.CGE_DATA&&window.CGE_DATA[unitNo])cache[unitNo]=window.CGE_DATA[unitNo];else{const r=await fetch('data/u'+unitNo+'.json');cache[unitNo]=await r.json()}}U=cache[unitNo];renderUnit();preloadUnit(U,unitNo)}
     catch(e){app.innerHTML='<p class="loading">Chưa mở được Unit này. Con thử tải lại trang nhé.</p>'}
   }else{U=null;unitNo=0;renderHome()}
 }
