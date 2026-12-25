@@ -218,7 +218,7 @@ let STEPS=[],pos=0;
 function buildSteps(){STEPS=[];for(const p of U.parts){
     if(p.n===6)STEPS.push({k:'ican',p});
     else if((p.pre||[]).some(b=>(b.p&&txt(b.p).trim())||b.row))STEPS.push({k:'pre',p});
-    p.secs.forEach(s=>STEPS.push({k:'sec',p,s}));
+    p.secs.forEach(s=>{STEPS.push({k:'sec',p,s});if(s.id==='2.1'&&FLASH[unitNo]&&flashWords().length>=4)STEPS.push({k:'sec',p,s:{id:'2.1F',title:FLASH[unitNo]==='pic'?'Flashcards – Nhìn hình, nhớ từ':'Flashcards – Đọc từ, đoán hình',instr:FLASH[unitNo]==='pic'?'Nhìn hình, nói từ tiếng Anh, rồi chạm vào thẻ để lật xem đáp án.':'Đọc từ tiếng Anh, đoán nghĩa, rồi chạm vào thẻ để lật xem hình.',type:'flash',front:FLASH[unitNo]}})});
     if(p.n===5)speakGroups().forEach((g,i)=>STEPS.push({k:'speak',g,first:i===0}));}
   STEPS.push({k:'score'})}
 const stepPart=st=>st.k==='speak'?'speak':st.k==='score'?'score':'p'+st.p.n;
@@ -386,6 +386,37 @@ function maybeFinish(c){
   res.innerHTML=heard?`<b class="spscore ${stars===3?'great':''}">${r.score}%</b> <span class="sp-st">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span> <span>${stars===3?'Tuyệt vời!':stars===2?'Giỏi lắm! Đọc lại từ màu đỏ, màu vàng nhé.':stars===1?'Cố lên! Nghe mẫu rồi thử lại.':'Thử lại nhé, nói to và chậm hơn.'}</span><br><span class="ex">Máy nghe được: ${esc(heard)}</span>${r.weak.some(Boolean)?'<br><span class="ex">Từ màu vàng: máy nghe chưa rõ, con đọc lại rõ hơn nhé.</span>':''}${r.noconf?'<br><span class="ex">Máy này không cho biết giọng đọc rõ đến đâu, nên điểm cao nhất là 85%.</span>':''}`:'<span class="ex">Máy chưa nghe rõ. Con nói to hơn và thử lại nhé.</span>';
 }
 
+
+// ---------- flashcards (some units only, so units don't all feel the same) ----------
+const FLASH={2:'pic',3:'word',4:'pic',6:'pic',7:'word',8:'pic'};
+function flashWords(){const s=allSecs().find(x=>x.id==='2.1');const out=[];for(const b of (s?.blocks||[]))if(b.row){const cells=b.row.map(c=>cellHTML(c));if(cells.length&&cells.every(c=>c.imgs.length))cells.forEach(c=>{if(c.texts[0])out.push({w:c.texts[0],vn:c.texts.slice(1).join(' '),img:c.imgs})})}return out}
+function flashState(n){const st=S('flash');const v=st.v;if(!Array.isArray(v.order)||v.order.length===0||v.order.some(x=>x>=n)){v.order=[...Array(n).keys()];v.i=0;v.known={};v.review=false}return v}
+function flashBody(s){const W=flashWords();const v=flashState(W.length);const front=s.front||'pic';
+  const total=v.order.length;const knownN=Object.keys(v.known||{}).length;
+  if(v.i>=total){const left=W.map((x,k)=>k).filter(k=>!v.known[k]);
+    return `<div class="flash" id="flash"><div class="fdone"><div class="big">${knownN} / ${W.length}</div><p>${knownN===W.length?'Tuyệt vời! Con đã nhớ hết các từ.':`Con đã nhớ ${knownN} từ. Còn ${left.length} từ cần ôn thêm.`}</p>${left.length?`<p class="fleft">${left.map(k=>`<span>${esc(W[k].w)}</span>`).join('')}</p>`:''}<div class="fbtns">${left.length?`<button class="btn go" data-fl="review">Ôn lại từ chưa nhớ</button>`:''}<button class="btn ghost" data-fl="restart">Học lại từ đầu</button></div></div></div>`}
+  const k=v.order[v.i];const c=W[k];
+  const picFace=`<span class="fimg">${ims(c.img)}</span>`;
+  const wordFace=`<b class="fword">${esc(c.w)}</b>`;
+  const fr=front==='pic'?`${picFace}<span class="fhint">Đây là gì? Nói to rồi chạm để lật</span>`:`${wordFace}<span class="fhint">Từ này nghĩa là gì? Chạm để lật</span>`;
+  const bk=front==='pic'?`${wordFace}<span class="fvn">${esc(c.vn)}</span>`:`${picFace}<span class="fvn">${esc(c.vn)}</span>`;
+  return `<div class="flash" id="flash"><div class="fbar"><span>${v.review?'Ôn lại · ':''}Thẻ ${v.i+1} / ${total}</span><span>Nhớ rồi: ${knownN} / ${W.length}</span></div>
+  <div class="fcard" data-fl="flip" role="button" tabindex="0" aria-label="Lật thẻ"><div class="finner"><div class="fface ffront">${fr}</div><div class="fface fback">${bk}${spk(c.w)}</div></div></div>
+  <div class="fbtns"><button class="btn ghost" data-fl="prev" ${v.i===0?'disabled':''}>← Thẻ trước</button><button class="btn ghost" data-fl="again">Chưa nhớ</button><button class="btn go" data-fl="know">Nhớ rồi ✓</button></div>
+  <div class="fbtns small"><button class="btn ghost" data-fl="shuffle">Trộn thẻ</button><button class="btn ghost" data-fl="restart">Học lại từ đầu</button></div></div>`}
+R.flash=s=>flashBody(s);
+function flashRedraw(){const el=document.getElementById('flash');const s=STEPS[pos]?.s;if(el&&s)el.outerHTML=flashBody(s)}
+function flashAct(a){const W=flashWords();const v=flashState(W.length);const k=v.order[v.i];
+  if(a==='flip'){const c=document.querySelector('#flash .fcard');if(!c)return;c.classList.toggle('flipped');if(c.classList.contains('flipped')&&W[k])say(W[k].w);return}
+  if(a==='know'){if(k!=null)v.known[k]=true;v.i++}
+  else if(a==='again'){if(k!=null)delete v.known[k];v.i++}
+  else if(a==='prev'){v.i=Math.max(0,v.i-1)}
+  else if(a==='shuffle'){const rest=v.order.slice(v.i);for(let j=rest.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[rest[j],rest[r]]=[rest[r],rest[j]]}v.order=v.order.slice(0,v.i).concat(rest)}
+  else if(a==='restart'){v.order=[...Array(W.length).keys()];v.i=0;v.known={};v.review=false}
+  else if(a==='review'){v.order=W.map((x,j)=>j).filter(j=>!v.known[j]);v.i=0;v.review=true}
+  save();flashRedraw()}
+app.addEventListener('click',e=>{if(e.target.closest('.speak'))return;const t=e.target.closest('[data-fl]');if(!t||t.disabled)return;e.stopPropagation();flashAct(t.dataset.fl)},true);
+app.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('.fcard');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flashAct('flip')}});
 // ---------- events ----------
 function secOf(el){const sec=el.closest('.sec');return sec&&sec.id?allSecs().find(s=>'sec-'+s.id===sec.id):null}
 function rerender(s){const el=document.getElementById('sec-'+s.id);if(!el)return;const st=S(s.id);el.outerHTML=secHTML(s);if(st.done)showRes(s);renderScore();requestAnimationFrame(drawAll)}

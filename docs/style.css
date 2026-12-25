@@ -281,3 +281,24 @@ audio.pb{height:40px;width:min(260px,100%);margin:0}
 .mboard2 .mimg{height:92px!important}
 @media(max-width:600px){.mboard2 .mimg{height:70px!important}}
 .wweak{color:#b7791f;text-decoration:underline dotted}
+/* flashcards */
+.flash{max-width:520px;margin:6px auto 0;display:flex;flex-direction:column;gap:14px}
+.fbar{display:flex;justify-content:space-between;font-weight:700;font-size:15px;opacity:.8}
+.fcard{perspective:1200px;cursor:pointer;height:340px;outline:none;-webkit-tap-highlight-color:transparent}
+.finner{position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.2,.7,.3,1);transform-style:preserve-3d}
+.fcard.flipped .finner{transform:rotateY(180deg)}
+.fface{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px;background:#fff;border:3px solid #efe6d2;box-shadow:0 6px 0 rgba(42,35,64,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center}
+.fback{transform:rotateY(180deg);background:#fffaf0;border-color:#ffc83d}
+.fimg{width:100%;height:220px;display:flex;align-items:center;justify-content:center}
+.fimg img{width:100%!important;height:100%!important;max-width:none;object-fit:contain;display:block}
+.fword{font:800 44px/1.1 'Baloo 2',system-ui,sans-serif;color:#2a2340}
+.fvn{font-size:20px;opacity:.8}
+.fhint{font-size:14px;opacity:.6}
+.fback .fimg{height:190px}
+.fbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.fbtns.small .btn{font-size:14px;padding:6px 12px}
+.fbtns .btn[disabled]{opacity:.4;pointer-events:none}
+.fdone{background:#fff;border-radius:24px;border:3px solid #efe6d2;padding:24px;text-align:center}
+.fdone .big{font:800 46px 'Baloo 2',system-ui,sans-serif}
+.fleft{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.fleft span{background:#ffe9e9;border-radius:999px;padding:4px 12px;font-weight:700}
+@media(max-width:600px){.fcard{height:290px}.fimg{height:180px}.fback .fimg{height:150px}.fword{font-size:36px}}
